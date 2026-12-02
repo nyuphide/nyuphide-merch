@@ -53,13 +53,20 @@ button,select,input,textarea{font:inherit}
 
 .notice{background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--line)}
 .notice .wrap{padding-block:12px;font-size:14px;font-weight:500;display:flex;gap:8px;align-items:flex-start}
+.paynotice{background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.paynotice .wrap{padding-block:12px;font-size:14px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--fg)}
+.paytag{background:var(--accent);color:var(--accent-fg);border-radius:6px;padding:3px 9px;font-size:12px;font-weight:700;letter-spacing:1px}
 
 section.block{padding-block:48px 16px}
 .block-head{margin-bottom:24px}
 .block-head h2{font-size:52px}
 .block-head p{margin:4px 0 0;color:var(--muted);max-width:66ch}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card.removed .photo{filter:grayscale(1);opacity:.4}
+.card.removed h3,.card.removed .desc{opacity:.6}
+.removed-badge{position:absolute;top:22px;left:22px;background:#B42318;color:#fff;font-weight:700;font-size:12px;letter-spacing:1.5px;padding:6px 12px;border-radius:6px}
+.removed-price{color:var(--warn);font-weight:700;margin:0}
 .photo{aspect-ratio:1/1;width:100%;background:#EFE8FA;border-radius:8px;object-fit:cover;display:block}
 .thumbs{display:flex;gap:8px}
 .thumbs button{padding:0;border:2px solid var(--line);background:none;border-radius:6px;overflow:hidden;cursor:pointer;width:54px;height:54px;flex:0 0 auto}
@@ -69,6 +76,7 @@ section.block{padding-block:48px 16px}
 .desc{color:var(--muted);font-size:14px;margin:0;flex:1}
 .price{font-weight:700;font-size:18px;margin:0}
 .price small{color:var(--muted);font-weight:500;font-size:13px}
+.price s.was{color:var(--muted);font-weight:500;text-decoration:line-through;margin-right:7px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row label{font-size:13px;color:var(--muted);min-width:42px}
 select{border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:6px;padding:8px 10px;min-height:42px;flex:1;min-width:120px}
@@ -138,6 +146,7 @@ form input,form textarea{border:1.5px solid var(--line);background:var(--surface
   </section>
 
   <div class="notice"><div class="wrap"><span>&#9432;</span><span id="disc"></span></div></div>
+  <div class="paynotice"><div class="wrap"><span class="paytag">PAYMENT</span><span id="payinfo"></span></div></div>
 
   <section class="block" id="shop" aria-labelledby="shopTitle">
     <div class="wrap">
@@ -154,7 +163,7 @@ form input,form textarea{border:1.5px solid var(--line);background:var(--surface
       <div class="how">
         <div><h3>1. Add what you want</h3><p>Browse, pick colors and sizes, and build your list. No payment now.</p></div>
         <div><h3>2. Submit by the deadline</h3><p id="how2"></p></div>
-        <div><h3>3. Pay &amp; pick up</h3><p>We'll confirm final prices, collect payment, and hand merch out at the first general meeting next semester (or sooner).</p></div>
+        <div><h3>3. Pay &amp; pick up</h3><p>Pay via Zelle to Lam (909-293-6083) by the deadline. Pick up at the first general meeting next semester (or sooner).</p></div>
       </div>
     </div>
   </section>
@@ -208,12 +217,14 @@ form input,form textarea{border:1.5px solid var(--line);background:var(--surface
   function el(t,a,x){ var n=document.createElement(t); if(a) for(var k in a){ if(k==='class') n.className=a[k]; else n.setAttribute(k,a[k]); } if(x!=null) n.textContent=x; return n; }
   function rangeText(lo,hi){ return lo===hi ? ('$'+lo) : ('$'+lo+'–'+hi); }
   function overall(p){ var los=p.colors.map(function(c){return c.low;}), his=p.colors.map(function(c){return c.high;}); return rangeText(Math.min.apply(null,los), Math.max.apply(null,his)); }
+  function priceHTML(c){ return (c.was && c.was>c.low) ? '<s class="was">$'+c.was+'</s> $'+c.low : '$'+c.low; }
 
   // text from config
   $('ig').textContent='@'+(S.instagram||'');
   $('dl').textContent=S.deadlineLabel||'';
   $('pickup').textContent=S.pickupLine||'';
   $('disc').textContent=S.priceDisclaimer||'';
+  $('payinfo').textContent=(S.paymentHandle||'')+' · Due by '+(S.deadlineLabel||'the deadline')+'. Pay once your order is confirmed.';
   $('how2').textContent='Submit your list by '+(S.deadlineLabel||'the deadline')+'. After that the order is locked in.';
   $('footChapter').textContent='Phi Delta Epsilon Medical Fraternity · '+(S.chapterName||'')+' · @'+(S.instagram||'');
   $('credit').textContent='Site created by '+(S.creditName||'')+' · nyuphidemerch.com · © 2026';
@@ -234,14 +245,20 @@ form input,form textarea{border:1.5px solid var(--line);background:var(--surface
 
   // product cards
   products.forEach(function(p){
-    var card=el('article',{class:'card'});
+    var card=el('article',{class:'card'+(p.removed?' removed':'')});
     var img=el('img',{class:'photo',src:p.colors[0].imgs[0],alt:p.name,loading:'lazy'});
     card.appendChild(img);
+    if(p.removed) card.appendChild(el('span',{class:'removed-badge'},'REMOVED'));
     var thumbs=el('div',{class:'thumbs'});
-    card.appendChild(thumbs);
+    if(!p.removed) card.appendChild(thumbs);
     card.appendChild(el('h3',null,p.name));
     card.appendChild(el('p',{class:'desc'},p.desc||''));
-    var price=el('p',{class:'price'}); price.textContent=overall(p);
+    if(p.removed){
+      card.appendChild(el('p',{class:'removed-price'}, p.removedNote?('Removed · '+p.removedNote):'Removed'));
+      $('grid').appendChild(card);
+      return;
+    }
+    var price=el('p',{class:'price'}); price.innerHTML=priceHTML(p.colors[0]);
     card.appendChild(price);
 
     var multi=p.colors.length>1;
@@ -271,7 +288,7 @@ form input,form textarea{border:1.5px solid var(--line);background:var(--surface
       });
       thumbs.hidden = c.imgs.length<2;
     }
-    function refresh(){ var c=p.colors[colorIdx()]; buildThumbs(c); setMain(c.imgs[0]); price.textContent=multi?(c.name+' · '+rangeText(c.low,c.high)):overall(p); }
+    function refresh(){ var c=p.colors[colorIdx()]; buildThumbs(c); setMain(c.imgs[0]); price.innerHTML=priceHTML(c); }
     if(csel) csel.addEventListener('change',refresh);
     buildThumbs(p.colors[0]);
 
